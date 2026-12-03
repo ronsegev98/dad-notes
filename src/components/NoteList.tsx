@@ -94,6 +94,11 @@ export function NoteList(p: Props) {
                             <Icon name="sparkles" size={12} /> Summary
                           </span>
                         )}
+                        {n.transcript && !p.inTrash && (
+                          <span className="tag">
+                            <Icon name="mic" size={12} /> Recorded
+                          </span>
+                        )}
                         {todos > 0 && !p.inTrash && (
                           <span className="tag todo-tag">
                             {todos} to-do{todos > 1 ? "s" : ""}

@@ -17,11 +17,16 @@ export interface FirebaseHandles {
 
 let handles: FirebaseHandles | null = null;
 
+/**
+ * Demo mode: notes stay in this browser and there's no sign-in.
+ * Automatic when there's no Firebase config; in development, http://localhost:5210/?demo forces it
+ * (the AI still works there, so features can be tested without signing in).
+ */
+export const demoMode = !firebaseConfig || (import.meta.env.DEV && new URLSearchParams(location.search).has("demo"));
+
 /** Returns null in demo mode (no config pasted yet). */
 export function getFirebase(): FirebaseHandles | null {
   if (!firebaseConfig) return null;
-  // Development only: http://localhost:5210/?demo runs without Firebase (local notes, no sign-in).
-  if (import.meta.env.DEV && new URLSearchParams(location.search).has("demo")) return null;
   if (!handles) {
     const app = initializeApp(firebaseConfig);
     setUpAppCheck(app);

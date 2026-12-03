@@ -60,6 +60,17 @@ Firebase turns on **App Check** for AI Logic automatically. It rejects AI reques
 
 Note: on the free Gemini tier, Google may use the text that's sent to improve its products. Your dad should know that before summarizing sensitive business notes.
 
+## Meeting recording (PC only)
+
+In a note, **Record meeting** records a Zoom or Google Meet call, writes it out as text with Gemini, and then makes the meeting summary from his notes plus the transcript.
+
+- Works in Chrome or Edge on a computer. It's hidden on phones, because phones can't capture another app's sound.
+- **Zoom app:** in the share window pick **Entire screen** and turn on **Also share system audio**. This works on Windows; on a Mac, Chrome can only capture a browser tab's sound.
+- **Google Meet / Zoom in the browser:** pick the meeting's **tab** and keep **Also share tab audio** on.
+- His microphone is recorded too, if he allows it.
+- Audio is saved on the PC every 10 seconds and split into 20-minute files. After each file is written out, it's deleted. Only the text is kept with the note. If the browser closes before that, the note shows **Write it out now** the next time.
+- Free tier: transcription uses the same Gemini quota as summaries. Google may use free-tier inputs to improve its products, and everyone in the meeting must be told it's being recorded.
+
 ## 6. Try it
 
 Restart `npm run dev`, open <http://localhost:5210>, sign in with Google, write a note, and click **Make meeting summary**.

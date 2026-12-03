@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { getFirebase, signInWithGoogle, signOutUser } from "./lib/firebase";
+import { demoMode, getFirebase, signInWithGoogle, signOutUser } from "./lib/firebase";
 import { FirestoreStore, LocalStore, type NoteStore } from "./lib/store";
 import { openTodoCount, TRASH_DAYS, type Folder, type Note } from "./lib/types";
 import { sameView, type TextSize, type View } from "./lib/view";
@@ -11,8 +11,12 @@ import { HomePage } from "./components/HomePage";
 import { TodoPage } from "./components/TodoPage";
 import { FolderDialog } from "./components/FolderDialog";
 import { Icon } from "./components/Icon";
+import { RecordingPill } from "./components/MeetingBits";
+import { meeting, useMeeting } from "./lib/meeting";
+import { noteTitle } from "./lib/types";
 
-const fb = getFirebase();
+// In demo mode there is no sign-in and notes stay in this browser.
+const fb = demoMode ? null : getFirebase();
 const isNarrow = () => window.matchMedia("(max-width: 760px)").matches;
 const TEXT_SIZE_KEY = "dad-notes.textSize";
 
@@ -92,7 +96,8 @@ function SignIn() {
   );
 }
 
-const isBlank = (n: Note) => n.text.trim() === "" && !n.summary && n.deletedAt === null;
+const isBlank = (n: Note) =>
+  n.text.trim() === "" && !n.summary && !n.transcript && n.deletedAt === null && meeting.getState().recording?.noteId !== n.id;
 
 function Workspace({ user }: { user: User | null }) {
   const store: NoteStore = useMemo(
@@ -112,6 +117,21 @@ function Workspace({ user }: { user: User | null }) {
   const purged = useRef(false);
 
   useEffect(() => store.subscribe(setNotes), [store]);
+
+  // The recorder needs to save transcripts and summaries even when its note isn't open.
+  const notesRef = useRef<Note[] | null>(null);
+  notesRef.current = notes;
+  const foldersRef = useRef<Folder[]>([]);
+  foldersRef.current = folders;
+  useEffect(() => {
+    meeting.attach({
+      store,
+      getNote: (id) => notesRef.current?.find((n) => n.id === id),
+      folderNames: () => foldersRef.current.map((f) => f.name),
+    });
+  }, [store]);
+  const { recording } = useMeeting();
+  const recordingNote = recording ? notes?.find((n) => n.id === recording.noteId) : undefined;
   useEffect(() => store.subscribeFolders((f) => setFolders([...f].sort((a, b) => a.createdAt - b.createdAt))), [store]);
 
   // Once per session: permanently remove notes that sat in the trash for 30+ days.
@@ -348,6 +368,10 @@ function Workspace({ user }: { user: User | null }) {
           </div>
         )}
       </main>
+
+      {recording && recording.noteId !== selectedId && (
+        <RecordingPill rec={recording} title={recordingNote ? noteTitle(recordingNote) : "meeting"} onOpen={() => open(recording.noteId)} />
+      )}
 
       {editingFolder && (
         <FolderDialog

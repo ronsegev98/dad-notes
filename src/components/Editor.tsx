@@ -5,6 +5,11 @@ import { AiNotConnectedError, summarizeNote } from "../lib/summarize";
 import { daysLeftInTrash, timeAgo } from "../lib/time";
 import { SummaryView } from "./SummaryView";
 import { Icon } from "./Icon";
+import { meeting, MeetingRecorder, NoAudioError, useMeeting, type Source } from "../lib/meeting";
+import { JobStatus, RecordBar, TranscriptView } from "./MeetingBits";
+import { RecordDialog } from "./RecordDialog";
+
+const canRecord = MeetingRecorder.supported();
 
 const SAVE_DELAY_MS = 600;
 
@@ -21,10 +26,25 @@ export function Editor({ note, store, folders, onBack, onTrashed, onRestored }: 
   const inTrash = note.deletedAt !== null;
   const [text, setText] = useState(note.text);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<"notes" | "summary">("notes");
+  const [tab, setTab] = useState<"notes" | "transcript" | "summary">("notes");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [hideSuggestion, setHideSuggestion] = useState(false);
+  const [recordDialog, setRecordDialog] = useState(false);
+  const [recordError, setRecordError] = useState<string | null>(null);
+  const { recording, jobs } = useMeeting();
+  const recordingThis = recording?.noteId === note.id;
+  const job = jobs[note.id];
+
+  // When a recording finishes processing, jump to the new summary.
+  const hadJob = useRef(false);
+  useEffect(() => {
+    if (job && job.phase !== "pending" && job.phase !== "error") hadJob.current = true;
+    else if (!job && hadJob.current) {
+      hadJob.current = false;
+      if (note.summary) setTab("summary");
+    }
+  }, [job, note.summary]);
 
   // Refs hold the newest values for the save timer and page-close handler.
   const latestText = useRef(note.text);
@@ -87,7 +107,7 @@ export function Editor({ note, store, folders, onBack, onTrashed, onRestored }: 
   }
 
   async function makeSummary() {
-    if (!latestText.current.trim()) {
+    if (!latestText.current.trim() && !note.transcript?.trim()) {
       setAiError("Write some notes first, then make the summary.");
       return;
     }
@@ -111,6 +131,24 @@ export function Editor({ note, store, folders, onBack, onTrashed, onRestored }: 
       }
     } finally {
       setAiBusy(false);
+    }
+  }
+
+  async function startRecording(source: Source) {
+    setRecordError(null);
+    // An empty note gets a title, so it isn't tidied away as "unused".
+    if (!latestText.current.trim()) {
+      const when = new Date().toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      onChange(`Meeting · ${when}\n`);
+    }
+    try {
+      await meeting.start(note.id, source);
+      setRecordDialog(false);
+      setTab("notes");
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "NotAllowedError") return; // closed the share window
+      setRecordError(e instanceof NoAudioError ? e.message : "Couldn't start recording. Try again, or restart the browser.");
+      console.error(e);
     }
   }
 
@@ -204,20 +242,43 @@ export function Editor({ note, store, folders, onBack, onTrashed, onRestored }: 
 
       {!inTrash && (
         <div className="ai-row">
-          {note.summary ? (
+          {(note.summary || note.transcript) && (
             <div className="tabs" role="tablist">
               <button role="tab" aria-selected={tab === "notes"} onClick={() => setTab("notes")}>
                 My notes
               </button>
-              <button role="tab" aria-selected={tab === "summary"} onClick={() => setTab("summary")}>
-                Meeting summary{stale ? " •" : ""}
-              </button>
+              {note.transcript && (
+                <button role="tab" aria-selected={tab === "transcript"} onClick={() => setTab("transcript")}>
+                  Transcript
+                </button>
+              )}
+              {note.summary && (
+                <button role="tab" aria-selected={tab === "summary"} onClick={() => setTab("summary")}>
+                  Meeting summary{stale ? " •" : ""}
+                </button>
+              )}
             </div>
-          ) : (
+          )}
+          {!note.summary && !recordingThis && !(job && job.phase !== "error" && job.phase !== "pending") && (
             <button className="btn primary" onClick={makeSummary} disabled={aiBusy}>
               <Icon name="sparkles" /> {aiBusy ? "Making summary…" : "Make meeting summary"}
             </button>
           )}
+          {canRecord && !recordingThis && !job && (
+            <button
+              className="btn"
+              onClick={() => {
+                setRecordError(null);
+                setRecordDialog(true);
+              }}
+              disabled={!!recording}
+              title={recording ? "Already recording another meeting" : "Record a Zoom or Google Meet call"}
+            >
+              <span className="rec-dot" /> Record meeting
+            </button>
+          )}
+          {recordingThis && recording && <RecordBar rec={recording} />}
+          {job && <JobStatus noteId={note.id} job={job} />}
           {suggested && (
             <span className={`suggest fc-${suggested.color}`}>
               <Icon name="sparkles" size={16} /> Suggested folder:
@@ -237,7 +298,13 @@ export function Editor({ note, store, folders, onBack, onTrashed, onRestored }: 
         </div>
       )}
 
-      {tab === "summary" && note.summary ? (
+      {recordDialog && (
+        <RecordDialog onStart={(s) => void startRecording(s)} onClose={() => setRecordDialog(false)} error={recordError} />
+      )}
+
+      {tab === "transcript" && note.transcript ? (
+        <TranscriptView text={note.transcript} />
+      ) : tab === "summary" && note.summary ? (
         <SummaryView
           summary={note.summary}
           stale={stale}

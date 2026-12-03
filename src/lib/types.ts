@@ -32,6 +32,8 @@ export interface Note {
   /** set when moved to trash; null while the note is active */
   deletedAt: number | null;
   summary: MeetingSummary | null;
+  /** text of the recorded meeting (Gemini transcription), added after a recording */
+  transcript?: string | null;
 }
 
 export type NotePatch = Partial<Omit<Note, "id" | "createdAt">>;

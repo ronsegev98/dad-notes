@@ -1,4 +1,4 @@
-import { getAI, getGenerativeModel, GoogleAIBackend, Schema, ThinkingLevel, type AI } from "firebase/ai";
+import { getAI, getGenerativeModel, GoogleAIBackend, Schema, ThinkingLevel, type AI, type Part } from "firebase/ai";
 import { AI_FALLBACK_MODEL, AI_MODEL } from "../firebaseConfig";
 import { getFirebase } from "./firebase";
 import type { MeetingSummary, Note } from "./types";
@@ -24,6 +24,7 @@ Rules:
 - actionItems: one entry per concrete task. owner = who does it ("Me" for the writer), or "" if unknown. due = date or timeframe, or "" if none.
 - Keep every list short and skimmable. Empty lists are fine.
 - title: a short name for the meeting (topic and/or who it was with).
+- Sometimes a <transcript> of the meeting recording comes with the notes. Then the transcript is the main source of facts, and the notes show what the writer cared about most: make sure those points are covered. Transcripts often misspell names; prefer the spellings in the notes. Labels like "Speaker 1" are not names; only list real names in attendees.
 - folder: pick the best-fitting folder from the list of the writer's folders given with the notes, copied exactly. Use "" if none clearly fits or the list is empty.`;
 
 const summarySchema = Schema.object({
@@ -60,15 +61,16 @@ export async function summarizeNote(note: Note, folderNames: string[] = []): Pro
     year: "numeric",
   });
   const folders = folderNames.length ? folderNames.map((f) => `- ${f}`).join("\n") : "(none)";
-  const prompt = `The writer's folders:\n${folders}\n\nNotes written on ${written}:\n\n<notes>\n${note.text}\n</notes>`;
+  const transcript = note.transcript?.trim() ? `\n\n<transcript>\n${note.transcript.trim()}\n</transcript>` : "";
+  const prompt = `The writer's folders:\n${folders}\n\nNotes written on ${written}:\n\n<notes>\n${note.text}\n</notes>${transcript}`;
 
   // Fast model first (about 1 second). If it fails, try the bigger model once.
   let text: string;
   try {
-    text = await generate(ai, AI_MODEL, prompt, 20_000);
+    text = await generate(ai, AI_MODEL, prompt, transcript ? 60_000 : 20_000);
   } catch (e) {
     console.warn(`${AI_MODEL} failed, trying ${AI_FALLBACK_MODEL}`, e);
-    text = await generate(ai, AI_FALLBACK_MODEL, prompt, 45_000, ThinkingLevel.LOW);
+    text = await generate(ai, AI_FALLBACK_MODEL, prompt, transcript ? 120_000 : 45_000, ThinkingLevel.LOW);
   }
   const parsed = JSON.parse(text) as Omit<MeetingSummary, "createdAt" | "sourceUpdatedAt"> & { folder?: string };
 
@@ -110,6 +112,48 @@ async function generate(
   );
   const result = await model.generateContent(prompt);
   return result.response.text();
+}
+
+const TRANSCRIBE_PROMPT = `Transcribe this meeting recording.
+- Write what was said in the language it was spoken (English, Hebrew, or both). Don't translate.
+- Start a new paragraph whenever the speaker changes, beginning with a label and a colon: the person's name if it's clear from the conversation, otherwise "Speaker 1", "Speaker 2", and so on.
+- Leave out filler words (um, uh), false starts and silences. Don't summarize, explain, or add anything.
+- If there is no speech at all, reply with exactly: (no speech)`;
+
+export const NO_SPEECH = "(no speech)";
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Turn one recorded audio file (up to ~20 minutes) into a transcript with speaker labels. */
+export async function transcribeAudio(audio: Blob): Promise<string> {
+  const fb = getFirebase();
+  if (!fb) throw new AiNotConnectedError();
+  const ai = getAI(fb.app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
+  const parts: Part[] = [
+    { type: "inlineData", inlineData: { mimeType: audio.type.split(";")[0] || "audio/webm", data: await blobToBase64(audio) } },
+    { type: "text", text: TRANSCRIBE_PROMPT },
+  ];
+  const run = async (modelName: string, timeout: number, thinkingLevel?: ThinkingLevel) => {
+    const model = getGenerativeModel(
+      ai,
+      { model: modelName, generationConfig: thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {} },
+      { timeout },
+    );
+    return (await model.generateContent(parts)).response.text().trim();
+  };
+  try {
+    return await run(AI_MODEL, 180_000);
+  } catch (e) {
+    console.warn(`${AI_MODEL} transcription failed, trying ${AI_FALLBACK_MODEL}`, e);
+    return await run(AI_FALLBACK_MODEL, 240_000, ThinkingLevel.LOW);
+  }
 }
 
 /** Plain-text version for pasting into email or WhatsApp. */

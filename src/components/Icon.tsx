@@ -24,6 +24,11 @@ const PATHS: Record<string, string> = {
   stack: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   text: "M4 7V5h11v2M9.5 5v14M7.5 19h4M14 12v-1h7v1M17.5 11v8M16 19h3",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M9 21h6",
+  stop: "M7 7h10v10H7z",
+  screen: "M3 5h18v11H3zM8 20h8M12 16v4",
+  globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
+  transcript: "M4 6h16M4 10h16M4 14h10M4 18h7M17 15v6M14.5 17.5a2.5 2.5 0 0 0 5 0",
 };
 
 export type IconName = keyof typeof PATHS;
