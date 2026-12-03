@@ -56,7 +56,7 @@ Firebase is Google's backend service. In this app it handles sign-in, the databa
 Firebase turns on **App Check** for AI Logic automatically. It rejects AI requests that can't prove they came from this app, so nobody can copy the config and use up the Gemini quota.
 
 - **On localhost (testing):** reCAPTCHA can't run on localhost, so the app sends a *debug token* from `.env.local` instead. That file is git-ignored; if it's missing, create it with one line, `VITE_APPCHECK_DEBUG_TOKEN=<any new UUID>`. Register the same value in the Firebase console: **Security → App Check → Apps** → your web app → **⋮ → Manage debug tokens → Add debug token**. Don't share the token; anyone who has it can use the AI quota.
-- **On the live site:** create a free **reCAPTCHA v3** key at <https://www.google.com/recaptcha/admin/create> for the domain `ronsegev98.github.io`. Paste its **secret key** into Firebase (**App Check → Apps → your web app → reCAPTCHA**), and its **site key** into `RECAPTCHA_SITE_KEY` in `src/firebaseConfig.ts`.
+- **On the live site:** in Google Cloud console → **Fraud Defense** (reCAPTCHA) → **Create key**: type **Web**, domain `ronsegev98.github.io`, no checkbox challenge (score-based). Free without billing up to 10,000 checks a month. Register the key ID in Firebase (**App Check → Apps → your web app → reCAPTCHA Enterprise**) and paste it into `RECAPTCHA_SITE_KEY` in `src/firebaseConfig.ts`.
 
 Note: on the free Gemini tier, Google may use the text that's sent to improve its products. Your dad should know that before summarizing sensitive business notes.
 

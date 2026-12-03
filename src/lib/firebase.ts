@@ -6,7 +6,7 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from "firebase/firestore";
-import { CustomProvider, initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { firebaseConfig, RECAPTCHA_SITE_KEY } from "../firebaseConfig";
 
 export interface FirebaseHandles {
@@ -40,7 +40,8 @@ export function getFirebase(): FirebaseHandles | null {
 
 /**
  * App Check: Firebase rejects AI requests that don't carry a token proving they come from this app.
- * Live site: reCAPTCHA v3 makes the token invisibly (no puzzle to click). Free, no billing account.
+ * Live site: reCAPTCHA (Google Cloud Fraud Defense, score-based key) makes the token invisibly.
+ * Free without billing up to 10,000 checks a month.
  * Localhost: reCAPTCHA can't run there, so we use a "debug token" registered in the Firebase console.
  */
 function setUpAppCheck(app: FirebaseApp) {
@@ -58,7 +59,7 @@ function setUpAppCheck(app: FirebaseApp) {
   }
   if (RECAPTCHA_SITE_KEY) {
     initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
+      provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
       isTokenAutoRefreshEnabled: true,
     });
   }

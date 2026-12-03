@@ -16,8 +16,8 @@ export const firebaseConfig: FirebaseOptions | null = {
 // App Check proves requests come from this app, so nobody can copy the config above
 // and use up the Gemini quota. Firebase requires it for AI Logic.
 // - On localhost: the app uses a debug token from .env.local instead (see SETUP.md).
-// - On the live site: the reCAPTCHA v3 *site key* (public; the secret key goes in the Firebase console only).
-export const RECAPTCHA_SITE_KEY = "";
+// - On the live site: the reCAPTCHA key ID from Google Cloud Fraud Defense (public, safe to commit).
+export const RECAPTCHA_SITE_KEY = "6LdrST4uAAAAAG5PQ69T2OHAwZFfDo81D4d6z1ur";
 
 // Gemini models used for meeting summaries (Firebase AI Logic, Gemini Developer API).
 // Google retires models regularly; check https://firebase.google.com/docs/ai-logic/models
